@@ -1,0 +1,128 @@
+@inject GameState Game
+
+<div class="game-container">
+    <h2>Connect Four</h2>
+
+    <div class="scoreboard">
+        <div class="score red-score">
+            <span>Red</span>
+            <strong>@redWins</strong>
+        </div>
+
+        <div class="score yellow-score">
+            <span>Yellow</span>
+            <strong>@yellowWins</strong>
+        </div>
+    </div>
+
+    @if (Game.CheckForWin() == GameState.WinState.No_Winner)
+    {
+        <p class="current-player">
+            Current player:
+            <strong class="@(Game.PlayerTurn == 1 ? "red-text" : "yellow-text")">
+                @(Game.PlayerTurn == 1 ? "Red" : "Yellow")
+            </strong>
+        </p>
+    }
+    else
+    {
+        <h3 class="game-result">
+            @GetGameResult()
+        </h3>
+    }
+
+    <div class="board">
+        @for (int row = 0; row < 6; row++)
+        {
+            @for (int col = 0; col < 7; col++)
+            {
+                int currentRow = row;
+                int currentCol = col;
+
+                <button class="cell"
+                        @onclick="() => PlayColumn(currentCol)"
+                        disabled="@(Game.CheckForWin() != GameState.WinState.No_Winner)">
+                    <span class="piece @GetPieceClass(currentRow, currentCol)"></span>
+                </button>
+            }
+        }
+    </div>
+
+    <button class="btn btn-primary mt-3 restart-button"
+            @onclick="Restart">
+        New Game
+    </button>
+</div>
+
+@code {
+    private int redWins = 0;
+    private int yellowWins = 0;
+    private bool scoreUpdated = false;
+
+    private void PlayColumn(int column)
+    {
+        try
+        {
+            Game.PlayPiece(column);
+
+            // Update the score only once when a player wins.
+            if (!scoreUpdated)
+            {
+                var result = Game.CheckForWin();
+
+                if (result == GameState.WinState.Player1_Wins)
+                {
+                    redWins++;
+                    scoreUpdated = true;
+                }
+                else if (result == GameState.WinState.Player2_Wins)
+                {
+                    yellowWins++;
+                    scoreUpdated = true;
+                }
+            }
+        }
+        catch (ArgumentException)
+        {
+            // The column is full or the game has ended.
+        }
+    }
+
+    private void Restart()
+    {
+        Game.ResetBoard();
+        scoreUpdated = false;
+    }
+
+    private string GetPieceClass(int row, int col)
+    {
+        int position = row * 7 + col;
+        int piece = Game.TheBoard[position];
+
+        bool isWinningPiece = piece != 0 &&
+            Game.GetWinningPositions().Any(scenario =>
+                scenario.Contains(position) &&
+                scenario.All(index => Game.TheBoard[index] == piece)
+            );
+
+        string color = piece switch
+        {
+            1 => "red",
+            2 => "yellow",
+            _ => "empty"
+        };
+
+        return isWinningPiece ? $"{color} winning" : color;
+    }
+
+    private string GetGameResult()
+    {
+        return Game.CheckForWin() switch
+        {
+            GameState.WinState.Player1_Wins => "Red wins!",
+            GameState.WinState.Player2_Wins => "Yellow wins!",
+            GameState.WinState.Tie => "It's a tie!",
+            _ => ""
+        };
+    }
+}
